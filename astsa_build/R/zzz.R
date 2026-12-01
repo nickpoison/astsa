@@ -1,6 +1,6 @@
-.onLoad <- function(libname, pkgname){  # astsa palette
-		 palette(c("black","#F6483C","#00BA38","#1874cd","#0D9AC0","#cd1874","#CD7118","gray62"))
-		}
+.astsa.palette <- c("black","#F6483C","#00BA38","#1874cd","#0D9AC0","#cd1874","#CD7118","gray62")
+
+.onLoad <- function(libname, pkgname){ palette(.astsa.palette) }
 
 .onUnload <- function(libpath){  # restore default palette
 		 palette("default")
