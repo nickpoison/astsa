@@ -6,6 +6,20 @@
 		 palette("default")
 		 }
 
+.onAttach <- function(libname, pkgname){
+  msg <- paste0(
+    "!!! WARNING !!!\n",
+    "dplyr masks stats::filter and stats::lag\n which time series analysts use often.\n",
+    "  To take them back use:\n   filter = stats::filter;  lag = stats::lag\n\n",
+    "  (dplyr's versions stay available as dplyr::filter and dplyr::lag),\n",
+    "  or load dplyr with:  library(dplyr, exclude = c(\"filter\", \"lag\"))")
+  if ("package:dplyr" %in% search()) {
+    packageStartupMessage(msg)
+  } else {
+    setHook(packageEvent("dplyr", "attach"),
+            function(...) packageStartupMessage(msg))
+  }
+}
 
 
 # below were used for `stats::pairs` in `ar.boot` and `ar.mcmc` and

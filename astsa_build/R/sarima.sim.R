@@ -22,9 +22,12 @@ function(ar=NULL, d=0, ma=NULL, sar=NULL, D=0, sma=NULL, S=NULL, n=500,
   if (is.null(S)) {
     if (length(sar) > 0 || length(sma) > 0)
         stop("the seasonal period 'S' is not specified")
-    burnin_default <- 50 + po + qo + d
-    if (is.na(burnin) || burnin != round(burnin) || burnin < 0)
+    burnin_default <- .sim_burnin(ar, 50 + po + qo + d)
+    if (is.na(burnin) || burnin != round(burnin) || burnin < 0){
         burnin <- burnin_default
+        # if the user supplies innovations but no burnin, use no more than they allow
+        if (!is.null(innov) && length(innov) >= n) burnin <- min(burnin, length(innov) - n)
+    }
     num   <- n + burnin
     innov <- if (is.null(innov)) rand.gen(num, ...) else innov
     x     <- .arima_sim(model=list(order=c(po, d, qo), ar=ar, ma=ma),
@@ -66,9 +69,11 @@ function(ar=NULL, d=0, ma=NULL, sar=NULL, D=0, sma=NULL, S=NULL, n=500,
 
     arorder      <- length(arnew)
     maorder      <- length(manew)
-    burnin_default <- 50 + (D + Po + Qo) * S + d + po + qo
-    if (is.na(burnin) || burnin != round(burnin) || burnin < 0)
+    burnin_default <- .sim_burnin(arnew, 50 + (D + Po + Qo) * S + d + po + qo)
+    if (is.na(burnin) || burnin != round(burnin) || burnin < 0){
         burnin <- burnin_default
+        if (!is.null(innov) && length(innov) >= n) burnin <- min(burnin, length(innov) - n)
+    }
     num   <- n + burnin
     innov <- if (is.null(innov)) rand.gen(num, ...) else innov
     x     <- .arima_sim(model=list(order=c(arorder, d, maorder),
@@ -89,6 +94,26 @@ function(ar=NULL, d=0, ma=NULL, sar=NULL, D=0, sma=NULL, S=NULL, n=500,
   return(x)
 }
 
+
+
+## Default burn-in.
+## The series is started from a zero state, so the start-up transient of the (full, i.e. seasonal
+## times nonseasonal) AR polynomial decays like rho^(-k), where rho is the smallest root modulus.
+## We discard p + ceiling(6/log(rho)) values, which is the rule used by arima.sim() and leaves
+## about 0.25% of the initial amplitude, and never fewer than the original default 'base'
+## (which also covers the differencing and the MA and seasonal lags).  If the AR part is not
+## causal (rho <= 1) nothing decays, a warning has already been given, and 'base' is used.
+## The value is capped at 'cap' so that roots extremely close to the unit circle do not
+## produce an enormous burn-in; pass burnin= explicitly to override.
+.sim_burnin <-
+function(arpoly, base, cap = 1e4)
+{
+  if (length(arpoly) == 0) return(base)
+  rho <- suppressWarnings(min(Mod(polyroot(c(1, -arpoly)))))
+  if (!is.finite(rho) || rho <= 1) return(base)
+  need <- length(arpoly) + ceiling(6 / log(rho))
+  max(base, min(need, cap))
+}
 
 ##
 .arima_sim <-

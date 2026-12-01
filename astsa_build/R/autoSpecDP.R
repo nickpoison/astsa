@@ -300,8 +300,12 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   dp     = .dp.optimalPartition(tables, n, M)
   chosen = .dp.chooseM(dp, n, M, length(kernels))
 
-  if (!is.finite(chosen$mdl))
+  if (!is.finite(chosen$mdl)){
+    if (!any(is.finite(tables$cost)))
+      stop("every segment cost is non-finite (Inf/NaN), so the problem is in the cost ",
+           "evaluation, not in grid.step or min.span; check the kernel library and the data")
     stop("no feasible partition found -- try a smaller grid.step or min.span")
+  }
 
   cutpath = .dp.backtrack(dp, chosen$m)
   starts  = cutpath[1:chosen$m] + 1     # segment start positions (coarse)
@@ -312,6 +316,19 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
                          kernels, refine.window,
                          cache = if (fast) .dp.newCache() else NULL, min.span = min.span)
   }
+
+
+  # null replicates return only the calibration statistic, not a fit
+  if (.W.only){
+    if (prune.method == "spectral")
+      return(.dp.pruneSpectral(xdata, n, starts, min.freq, max.freq, -1)$T)
+    if (length(starts) < 2) return(0)
+    return(max(0, vapply(.dp.prune.path(xdata, n, starts, m0, taper, min.freq,
+                                        max.freq, kernels,
+                                        if (fast) .dp.newCache() else NULL),
+                         function(st) st$support, 0)))
+  }
+
 
   # backward pruning, strength `prune` in [0, 1]
   if (!is.numeric(prune) || length(prune) != 1 || is.na(prune) || prune < 0 || prune > 1)
@@ -473,7 +490,9 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
     per = u$spec[strt:endd]
   }
   out = tryCatch({
-    ker  = .dp.make.kernel(type, order)
+    # order 0 is "no smoothing" for every kernel type; some types (e.g. modified.daniell,
+    # dirichlet, fejer) cannot be constructed at order 0, so do not build one
+    ker  = if (order == 0) NULL else .dp.make.kernel(type, order)
     v    = mvspec(c(data.piece), plot = FALSE, taper = taper, kernel = ker,
                    demean = TRUE, detrend = FALSE)
     spec = v$spec[strt:endd]
@@ -581,10 +600,15 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   pgT  = .dp.rawPgram(xc * li$w, n.seg, li$NewN)                  # tapered, unsmoothed
 
   fit = function(k, type){
-    ker = .dp.getKernel(cache, type, k)
-    if (is.null(ker)) return(Inf)
+    # order 0 = no smoothing for every kernel type: do not build a kernel (some types,
+    # e.g. modified.daniell, cannot be constructed at order 0 and would make every cost Inf)
+    if (k == 0) ker = NULL
+    else {
+      ker = .dp.getKernel(cache, type, k)
+      if (is.null(ker)) return(Inf)
+    }
     tryCatch({
-      sm   = kernapply(pgT, ker, circular = TRUE)
+      sm   = if (k == 0) pgT else kernapply(pgT, ker, circular = TRUE)
       spec = (Re(sm[idx]) / li$u2)[strt:endd]
       .5*log(n.seg * (2*k + 1)^2) + num*log(2*pi) + sum(log(spec) + per0/spec)
     }, error = function(e) Inf)
