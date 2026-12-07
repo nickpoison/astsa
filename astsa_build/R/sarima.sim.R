@@ -97,12 +97,9 @@ function(ar=NULL, d=0, ma=NULL, sar=NULL, D=0, sma=NULL, S=NULL, n=500,
 
 
 ## Default burn-in.
-## The series is started from a zero state, so the start-up transient of the (full, i.e. seasonal
-## times nonseasonal) AR polynomial decays like rho^(-k), where rho is the smallest root modulus.
 ## We discard p + ceiling(6/log(rho)) values, which is the rule used by arima.sim() and leaves
 ## about 0.25% of the initial amplitude, and never fewer than the original default 'base'
-## (which also covers the differencing and the MA and seasonal lags).  If the AR part is not
-## causal (rho <= 1) nothing decays, a warning has already been given, and 'base' is used.
+## (which also covers the differencing and the MA and seasonal lags). 
 ## The value is capped at 'cap' so that roots extremely close to the unit circle do not
 ## produce an enormous burn-in; pass burnin= explicitly to override.
 .sim_burnin <-

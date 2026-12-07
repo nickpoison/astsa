@@ -355,7 +355,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
       # level every break must meet: 1 - prune, or the (1 - prune) quantile of the null
       # distribution of the smallest break p-value when calibrated (corrects for the search)
       alpha = if (prune >= 1) -1
-              else if (calibrated) as.numeric(quantile(null.W, 1 - prune, type = 1, names = FALSE))
+              else if (calibrated) as.numeric(quantile(null.W, round(1 - prune, 10), type = 1, names = FALSE))
               else 1 - prune
       pr = .dp.pruneSpectral(xdata, n, starts, min.freq, max.freq, alpha)
       prune.alpha = alpha; break.p = pr$p
@@ -497,7 +497,11 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
                    demean = TRUE, detrend = FALSE)
     spec = v$spec[strt:endd]
     loglikelihood = num*log(2*pi) + sum(log(spec) + per/spec)
-    code.orders + loglikelihood
+    val = code.orders + loglikelihood
+    # a smoothed spectrum can be <= 0 (kernels with negative weights, e.g. dirichlet, on
+    # data with a large dynamic range): log() then gives NaN, which tryCatch does not
+    # catch. Treat any non-finite cost as infeasible, exactly like an error.
+    if (is.finite(val)) val else Inf
   }, error = function(e) Inf)
   out
 }
@@ -530,7 +534,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
     for (type in kernels){
       val = .dp.MDL.individual(data.piece, k, type, taper, min.freq, max.freq, per = per0)
       if (is.finite(val)) any.finite.at.k = TRUE
-      if (val < best.mdl){ best.mdl = val; best.type = type; best.order = k }
+      if (is.finite(val) && val < best.mdl){ best.mdl = val; best.type = type; best.order = k }
     }
     # a wider kernel (larger k) can only make the fit error more often, not less, so once
     # every kernel type fails at this order there is nothing left to gain from trying
@@ -610,7 +614,9 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
     tryCatch({
       sm   = if (k == 0) pgT else kernapply(pgT, ker, circular = TRUE)
       spec = (Re(sm[idx]) / li$u2)[strt:endd]
-      .5*log(n.seg * (2*k + 1)^2) + num*log(2*pi) + sum(log(spec) + per0/spec)
+      val = .5*log(n.seg * (2*k + 1)^2) + num*log(2*pi) + sum(log(spec) + per0/spec)
+      # non-positive smoothed spectrum -> NaN/Inf: infeasible, same as an error
+      if (is.finite(val)) val else Inf
     }, error = function(e) Inf)
   }
 
@@ -627,7 +633,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
     for (type in kernels){
       val = fit(k, type)
       if (is.finite(val)) any.finite.at.k = TRUE
-      if (val < best.mdl){ best.mdl = val; best.type = type; best.order = k }
+      if (is.finite(val) && val < best.mdl){ best.mdl = val; best.type = type; best.order = k }
     }
     if (!any.finite.at.k) break
   }
