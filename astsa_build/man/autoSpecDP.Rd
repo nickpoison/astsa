@@ -75,7 +75,7 @@ The webpages for the texts and some help on using R for time series analysis can
  \url{https://nickpoison.github.io/}. 
 }
 \author{D.S. Stoffer}
-\seealso{\code{\link{autoSpec}}, \code{\link{mvspec}}}
+\seealso{\code{\link{autoSpec}}, \code{\link{autoParm}}, \code{\link{mvspec}}}
 \examples{
 \dontrun{
 set.seed(3)

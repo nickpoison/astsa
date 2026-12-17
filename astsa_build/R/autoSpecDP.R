@@ -7,25 +7,6 @@
 ## nonparametrically; MDL chooses the number of segments, the breakpoints, and, in each
 ## segment, the smoothing kernel and bandwidth.
 ##
-## Requires astsa (mvspec, bart); stats::kernel() supplies the other kernel shapes.
-## Contents: Section 1 offline DP (the main function); Section 2 growing-stream DP
-## (.dp.stream.*); Section 3 sliding-window DP (.dp.wstream.*); Section 4 targeted monitor
-## (.tg.*, tg_*). The simulation harnesses and regression tests used for the write-up are in
-## autoSpecDP_research.R, not needed for ordinary use.
-##
-## ---------------------------------------------------------------------------------------
-## Criterion.  For m segments with breakpoints xi_0 = 0 < xi_1 < ... < xi_m = n,
-##   MDL = log(m) + m*log(n) + sum_j C(xi_{j-1}, xi_j),
-## where the segment cost C is minimized over kernel type K in the library (r kernels) and
-## bandwidth order k:
-##   C = log(r) + .5*log(n_j*Bw^2) + num*log(2*pi) + sum_w [log f_hat(w) + I(w)/f_hat(w)],
-## Bw = 2k+1, I the raw periodogram of the segment (target), f_hat the tapered periodogram
-## smoothed with kernel K at order k, and the sum over the Fourier ordinates in the band
-## (num of them). Because C depends only on the data between its two endpoints, the
-## criterion is additive over segments, and optimal-partitioning DP finds the best
-## partition among candidates exactly. Tractability: (i) candidate breakpoints lie on a
-## coarse grid, (ii) the selected breakpoints are then refined at full resolution.
-##
 ## ---------------------------------------------------------------------------------------
 ## Arguments
 ##   xdata       : univariate time series (length >= 100)
@@ -202,22 +183,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
                       round(avg.span), " points\n", sep = "")
   }
 
-  # min.span matters a lot: a segment needs several multiples of its own
-  # bandwidth (Bw = 2*m0+1) worth of data for the smoothed periodogram to be
-  # remotely stable. Too small and the DP is free to carve out short, noisy
-  # segments that look good under the fit term even though they're overfit;
-  # too large and real short-lived regime changes become undetectable. As a
-  # default (only used if the user doesn't supply one), require at least
-  # ~4x the widest bandwidth m0 allows, floored at 20 so small-m0 fits don't
-  # get an unreasonably short minimum. If you raise m0 well above its
-  # default, raise min.span to match -- don't leave it at 20.
-  #
-  # NOTE: this default is NOT auto-shrunk to fit expected.breaks, even though
-  # expected.breaks does drive M and grid.step below. min.span's floor exists
-  # for estimation quality, not search convenience -- silently relaxing it
-  # just to make a guessed break count reachable would trade away estimate
-  # quality without you ever deciding to. Instead, if the two are in
-  # tension, you get a warning telling you what to change.
   if (is.null(min.span)) min.span = max(20, 4*(2*m0 + 1))
 
   if (!is.null(expected.breaks) && avg.span < 2*min.span)
@@ -229,29 +194,9 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
             "min.span if you're prepared to accept noisier per-segment spectral ",
             "estimates.", call. = FALSE)
 
-  # grid.step is resolved AFTER min.span for a reason: no two breakpoints can
-  # ever be closer together than grid.step (every candidate cut is a
-  # multiple of it), so grid.step silently imposes its OWN floor on segment
-  # length -- on top of min.span, and refine() cannot fix this after the
-  # fact, since it only nudges a breakpoint the coarse DP already chose; it
-  # never introduces one the coarse grid skipped past. The default below is
-  # bounded by min.span so a long series doesn't silently end up with a
-  # coarse grid step above min.span, which would defeat the point of
-  # min.span, and -- if expected.breaks was supplied -- additionally bounded
-  # so there are at least ~4 grid cells per expected average segment, giving
-  # the coarse search a decent shot at landing near each expected boundary.
-  # If you pass grid.step explicitly larger than min.span, you'll get a
-  # warning, since segments shorter than grid.step but still allowed by
-  # min.span become undiscoverable regardless of refine.
+
   user.grid.step = !is.null(grid.step)
   if (is.null(grid.step)){
-    # cap at min.span (not min.span/2): grid.step <= min.span is all that's
-    # actually required to avoid the undiscoverable-segment problem above --
-    # an extra safety margin here directly roughly quadruples runtime for
-    # long series (K ~ n/grid.step, cost ~ O(K^2)), right in the regime
-    # where this cap is the binding constraint, so it isn't worth it as a
-    # blind default. If you want finer resolution than this, set grid.step
-    # explicitly.
     grid.step = max(1, min(round(n/400), min.span))
     if (!is.null(expected.breaks))
       grid.step = max(1, min(grid.step, floor(avg.span/4)))
@@ -264,13 +209,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
             "of it, e.g. min.span/2 or smaller).", call. = FALSE)
   if (is.null(refine.window)) refine.window = grid.step
 
-  # M (the max number of segments the search considers) defaults to a flat
-  # 10 when no expectation is given, as before. If expected.breaks IS given,
-  # a flat 10 could silently cap the search below your own stated
-  # expectation (e.g. expected.breaks = 30), so default M to comfortably
-  # above expected.segments instead -- enough headroom (+5 segments) for the
-  # MDL criterion to still choose more or fewer than you guessed, without
-  # being capped at exactly your guess.
   if (is.null(M))
     M = if (!is.null(expected.breaks)) max(10, expected.segments + 5) else 10
   if (!is.null(expected.breaks) && M < expected.segments)
@@ -448,13 +386,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   invisible(TRUE)
 }
 
-## build a kernel object of the requested type/order, matching the astsa convention
-## that bandwidth Bw = 2*order+1. At order 0 every kernel in the library reduces to
-## "no smoothing" (weight 1 at lag 0), so .dp.segCost only evaluates one kernel there.
-## NOTE: base R's "dirichlet" and "fejer" kernel types take a second, required
-## parameter r (the kernel order; see ?kernel) with no default -- we use r = order,
-## i.e. the standard Dirichlet(m,m)/Fejer(m,m) kernel of that dimension, matching how
-## they are most commonly used for spectral smoothing.
 .dp.make.kernel = function(type, order){
   switch(type,
     bartlett         = bart(order),
@@ -466,11 +397,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   )
 }
 
-## MDL contribution of ONE segment for a GIVEN kernel type and order.
-## Wrapped in tryCatch: a kernel wider than mvspec can smooth for this segment length
-## (e.g. a large order on a short segment) returns Inf rather than propagating the
-## error, so .dp.segCost treats that (order, kernel) combination as infeasible and
-## falls back to smaller orders.
 .dp.MDL.individual = function(data.piece, order, type, taper, min.freq, max.freq, per = NULL){
   if (max.freq > .5) max.freq = .5
   if (min.freq < 0)  min.freq = 0
@@ -480,12 +406,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   endd = floor(length(data.piece)*max.freq)
   num  = endd - strt + 1
   if (is.null(per)){
-    # The Whittle target is deliberately the raw periodogram, computed at mvspec()'s default
-    # taper rather than the taper used for the candidate curve. If both used the same taper
-    # they would be identical at order 0 (no smoothing), making "no smoothing" a degenerate
-    # global minimum of the fit term that the complexity penalty cannot outweigh. Changing
-    # this requires a different complexity penalty (e.g. one tied to the kernel's effective
-    # degrees of freedom) and its own validation.
     u   = mvspec(c(data.piece), plot = FALSE, demean = TRUE, detrend = FALSE)
     per = u$spec[strt:endd]
   }
@@ -544,17 +464,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   list(mdl = best.mdl, kernel = best.type, order = best.order)
 }
 
-## ---------------------------------------------------------------------------------------
-## Cached segment cost (fast = TRUE, the default).  Returns the same (mdl, kernel, order)
-## triple as .dp.segCost() -- verified to agree to ~1e-13 in mdl and exactly in kernel and
-## order on full cost tables -- but avoids redundant work: mvspec() redoes demeaning,
-## tapering and a padded FFT for every (order, kernel) candidate on identical data, whereas
-## here those are done once per segment and each candidate costs one kernapply().
-## Taper weights / padded length are cached per segment LENGTH; kernel objects per
-## (type, order). NOTE: mvspec(fast = TRUE) zero-pads to nextn(n.seg), so the frequency
-## grid is j/nextn(n.seg), not j/n.seg; the strt/endd band indices below deliberately
-## follow .dp.MDL.individual() (computed from n.seg) so the two paths agree.
-## ---------------------------------------------------------------------------------------
+
 .dp.newCache = function() list(len = new.env(parent = emptyenv()),
                                ker = new.env(parent = emptyenv()))
 
@@ -646,16 +556,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   else .dp.segCostFast(piece, m0, taper, min.freq, max.freq, kernels, cache)
 }
 
-## build the segment-cost table C(i,j) for every pair of coarse cut points i<j with
-## (cuts[j]-cuts[i]) >= min.span. cost/kernel/order are (K+1)x(K+1) matrices indexed by
-## cut-point position (1-based). Every pair is an independent computation, so with
-## n.cores > 1 this is parallelized: via parallel::mclapply (forking) on Unix-like
-## systems (Mac/Linux), or via a parallel::makeCluster PSOCK cluster on Windows, since
-## Windows has no fork(). Work is split into n.cores CHUNKS (not one task per pair) --
-## with potentially tens of thousands of small segment evaluations, dispatching one at
-## a time means communication/scheduling overhead can rival or exceed the actual
-## computation, especially over PSOCK sockets; chunking cuts that overhead from
-## O(#pairs) round trips to O(n.cores).
+
 .dp.buildTables = function(xdata, n, cuts, m0, taper, min.freq, max.freq, kernels,
                                min.span, verbose = TRUE, n.cores = 1, fast = TRUE){
   K    = length(cuts) - 1
@@ -822,16 +723,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   dp$cuts[path]
 }
 
-## Backward (drop-one) pruning.  For each interior break, MDL(partition without it) -
-## MDL(partition) is the number of nats that break buys (the merged piece is re-optimised over
-## kernel and order; the penalty change from m to m-1 segments is included).  The SUPPORT of a
-## partition is min(weakest drop-one worth, gain over NO SPLIT): the second term catches
-## breaks that are each strong only because the other is still in place (a pair that jointly
-## beats no split by less than either break seems worth alone).  The weakest break is removed,
-## everything is re-scored, and so on down to one segment, giving the "pruning path".
-## W = the largest support on the path.  A partition survives a threshold `tol` if its support
-## is >= tol; the largest surviving partition is returned.  tol is either prune * W (relative)
-## or a quantile of W over null surrogates (calibrated).
+## Backward (drop-one) pruning.  
 .dp.prune.path = function(xdata, n, starts, m0, taper, min.freq, max.freq, kernels, cache = NULL){
   r = length(kernels)
   seg.cost = function(a, b) .dp.segCostAny(xdata[a:b], m0, taper, min.freq, max.freq, kernels, cache)$mdl
@@ -868,18 +760,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   single()
 }
 
-## Spectral test of ONE break against its two neighbouring segments xa | xb.  The segments are
-## compared at a COMMON resolution: with m = the shorter length, blocks of length L (a fraction of m)
-## are cut from both segments (50% overlap, split-cosine taper) and the block periodograms are
-## averaged on the same Fourier frequencies in (min.freq, max.freq].  At each frequency the ratio
-## of the two averaged periodograms is compared with an F distribution (df reduced for the
-## overlap); the smallest p-value over frequencies is Sidak-corrected.  The result is
-## min over three block lengths L = .5, .33, .25 * m (again Sidak): one block length alone is
-## erratic because lines fall on or between Fourier frequencies depending on L.  A short segment of
-## the same spectrum is NOT flagged (this is what the per-segment kernel/order costs get wrong): a
-## 105-point piece of a line seen at 389 points is compared with 105-point blocks of the 389.
-## Validated by simulation on line spectra (false alarm 1-3% at nominal 5%, power ~99% for a
-## two-lines -> one-line change at SNR of about 100 in the line); weaker for weak changes.
+
 .dp.breakP = function(xa, xb, min.freq, max.freq, fr = c(.5, .33, .25)){
   m  = min(length(xa), length(xb))
   sid = function(p, J) -expm1(J * log1p(-min(p, 1)))
@@ -905,14 +786,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
   sid(ps, length(fr))
 }
 
-## Backward pruning by the spectral test: test every interior break against its two neighbours,
-## remove the one with the LARGEST p-value, re-test (neighbours changed), and continue down to a
-## single segment.  Step k of this path has a "worst p" (largest p among its breaks).  The partition
-## returned is the first (largest) one whose worst p is <= alpha, or a single segment if none is.
-## T = min over the path of the worst p is the statistic of the whole procedure: a break survives
-## at level alpha exactly when T <= alpha, so the null distribution of T (from surrogates)
-## calibrates alpha, searched locations and all.  p = p-values of the returned breaks, p0 = of the
-## partition handed in.  alpha < 0 returns a single segment.
+
 .dp.pruneSpectral = function(xdata, n, starts, min.freq, max.freq, alpha){
   breakp = function(cur){
     if (length(cur) < 2) return(numeric(0))
@@ -1040,11 +914,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 ## .dp.refine). Its recursion is a COPY of .dp.optimalPartition: the regression test
 ## .dp.stream.test() (in autoSpecDP_research.R) must print STREAM == BATCH after any change.
 ##
-## What it does NOT do: decide when a break is real.  The returned segmentation is
-## provisional (breaks can move or disappear as data arrive), repeated looks inflate
-## false alarms, and a change cannot appear before min.span observations have
-## elapsed.  Alarm rules must be calibrated by simulation before use.
-##
 ## Usage:
 ##   st <- .dp.stream.init(max.n = 2000, grid.step = 10, min.span = 100,
 ##                         max.freq = .1, kernels = "bartlett", M = 6)
@@ -1068,9 +937,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
        cache = .dp.newCache())
 }
 
-## Append `newx`; return list(state = updated state, fit = segmentation or NULL).
-## The analysis runs through the last grid point, so up to grid.step - 1 trailing
-## observations are held back until the next cut point is reached.
+
 .dp.stream.update = function(st, newx, refine = FALSE, refine.window = NULL){
   st$x = c(st$x, newx)
   n    = length(st$x)
@@ -1135,18 +1002,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 
 #########################################################################################
 ##-- SECTION 3: sliding-window streaming autoSpecDP
-##
-## Only the most recent `window` observations are analysed, so (a) the cost per update stays bounded
-## (it no longer grows with the length of the stream) and (b) the false-alarm rate per unit time should
-## settle to a constant once the window has filled. Uses Sections 1 and 2.
-##
-## Mechanics.  Cut points stay on the absolute grid (multiples of grid.step from
-## the start of the stream).  The segment-cost table is kept for the cuts inside
-## the window; when the window is full, the oldest cut is dropped and the table
-## is shifted by one row/column (no cost is recomputed).  The DP matrices depend
-## on where the window starts, so they are rebuilt from the stored costs on every
-## update (pure arithmetic, a few ms).  The MDL penalty uses the WINDOW length.
-## Breakpoints are reported in absolute observation numbers.
 ##
 ## Usage:
 ##   st <- .dp.wstream.init(window = 600, grid.step = 10, min.span = 100,
@@ -1263,41 +1118,6 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 ##   tg_monitor(), tg_reference_check(). Internal: .tg.*  Source this whole file into the global
 ##   environment (PSOCK workers need the functions there).
 #########################################################################################
-
-# ===========================================================================
-# Targeted spectral-change monitor (core): the monitor itself, no simulation harness.
-# Standalone: base R + stats only; does not use the DP code.
-#
-# IDEA. Compare the spectrum of the most recent Wc observations with a reference
-# spectrum estimated from the first Wref observations (a stretch you believe is in the
-# "known" regime). No change-point search, so nothing depends on where break locations land.
-#
-# STATISTIC. With r_k = (recent spectrum)/(reference spectrum) at Fourier frequencies k/Wc,
-#   D(n) = sum_k phi(r_k) over a band of frequencies,
-#   phi = r - log r - 1   ("whittle", default)        r + 1/r - 2 ("sym")
-#         (log r)^2       ("logsq")                   directional shift score ("score")
-# Spectra: split-cosine-bell tapered periodograms, 3-bin smoothed (m = 1); the reference is a
-# Welch-type average over windows of length Wc that start every Wc/4 within the first Wref obs.
-# BAND. `bw` = keep frequencies within +-bw cycles/obs of the largest peak of the REFERENCE
-# spectrum (or give `band = c(lo, hi)` in cycles/obs). Restricting the sum matters a lot in
-# simulation ; bw is a prior on how far a change can spread.
-# ALARM. D is evaluated every `stride` obs once the recent window no longer overlaps the
-# reference (n >= Wref + Wc); an alarm needs D > thr at L consecutive evaluations.
-# THRESHOLD. tg_calibrate() simulates Gaussian series with the estimated reference spectrum,
-# runs the identical procedure on each (each estimates its own reference), and takes the
-# (1 - alpha) quantile of the largest L-run minimum over the monitored span. In simulation
-# this "estimated null" was CONSERVATIVE (realised false alarms 0.5-4.5% at nominal 5%).
-#
-# PUBLIC FUNCTIONS:  tg_calibrate(x, ...)  -> "tg_cal" object (threshold + settings)
-#                    tg_monitor(x, cal)    -> D trace, alarm flag and first alarm time
-#                    tg_reference_check(x) -> is the reference peak strong enough for the reference band?
-# INTERNAL (dot-prefixed, also used by the simulation harness in autoSpecDP_research.R):
-#   .tg.pgram .tg.ref .tg.fref .tg.trace .tg.runmin .tg.synth
-#
-# SCOPE. Built for and tested on tone / modulated-tone data with Gaussian noise and on one real
-# bearing-vibration series; it is not a general-purpose detector (a smooth shift of an AR(2)
-# resonance by 5-10% of its frequency was not detected).
-# ===========================================================================
 
 # ---------------------------------------------------------------------------
 # Spectral estimates
@@ -1447,10 +1267,6 @@ print.tg_cal <- function(x, ...) {
   invisible(x)
 }
 
-# tg_monitor: apply a calibration to a series (call it again on the growing series for real-time use;
-# the reference is re-estimated from x[1:Wref], so x must start at the same point as the calibration series).
-#   returns ends (n at each evaluation), D, runmin, thr, alarm (TRUE/FALSE), alarm_time (first n alarmed or NA),
-#   monitored (observations beyond Wref + Wc)
 tg_monitor <- function(x, cal) {
   stopifnot(inherits(cal, "tg_cal"), is.numeric(x))
   n0 <- cal$Wref + cal$Wc
@@ -1467,11 +1283,7 @@ tg_monitor <- function(x, cal) {
   out
 }
 
-# tg_reference_check: diagnostic for the reference band (bw). The band is centred on the largest peak of the smoothed
-# reference spectrum; in simulation (tone / modulated-tone, white noise, Wref = 2*Wc) the band covered the signal in
-# >= 99% of series when the peak-to-median ratio of that spectrum was >= 5.5, about 90-99% near 4.3-5, and only
-# 36-82% at 3.0-3.7 (pure noise gives a ratio near 3, 99th percentile 4.3). Thresholds are indicative; other signals,
-# noise colours or Wref/Wc ratios will differ. Returns peak frequency (cycles/obs), the ratio and a verdict.
+
 tg_reference_check <- function(x, Wref = 1200, Wc = 600, m = 1, taper = 0.2) {
   stopifnot(is.numeric(x), length(x) >= Wref, Wref >= Wc)
   f <- .tg.fref(x[1:Wref], Wc, taper, m)
