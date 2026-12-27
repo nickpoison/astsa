@@ -43,18 +43,9 @@ remotes::install_github("nickpoison/astsa/astsa_build")
 ---
 ---
 
-### &#127514; Version 2.5&ndash; March 2026 (on CRAN)  & v2.5.11 (on GitHub)
+### &#127514; Version 2.6 &ndash; Jan 2027 (on CRAN & GitHub)
 
-> &#127917; In updating `sarima` for v2.4, we left off some brackets so certain objects were being changed when they should not have been.  This blooper does not affect any text examples  because it was introduced after the books had gone to the publishers.  We thank Dr. Nazim Ekinci for pointing out the problem.
 
- - Version 2.5 fixes `sarima` (and &#128226; __don't use the one from version 2.4__ ... `sarima` in versions 2.3 and lower are ok)
-
- - We changed `EM()` so that the output starts the iteration number at 0 instead of 1, because the first evaluation of the likelihood is at the initial values.  It's not a big deal- it only changes the way the output looks.
-
-### v2.5.11:
-
- - While v2.5 was essentially a v2.4 patch that was quickly distributed to avoid problems.  Version 2.5.11 (on GitHub)  has a number of updates and additions.   
- 
 > There are a number of efficiency improvements to numerous scripts (all calls are the same), because many scripts evolved slowly over time; e.g., `tsplot` started as a simple script just to get decent graphics with minimal coding for demonstrations... but it evolved (via addons) for use in publications.
 
 > We've also added some new scripts for general time series analysis, and ...
@@ -86,6 +77,22 @@ remotes::install_github("nickpoison/astsa/astsa_build")
 <br/> 
 
 ---
+
+#### Version 2.5 &ndash; March 2026 (on CRAN)  
+
+ - v2.5 was essentially a v2.4 patch that was quickly distributed to avoid problems
+
+> &#127917; In updating `sarima` for v2.4, we left off some brackets so certain objects were being changed when they should not have been.  This blooper does not affect any text examples  because it was introduced after the books had gone to the publishers.  We thank Dr. Nazim Ekinci for pointing out the problem.
+
+ - Version 2.5 fixes `sarima` (and &#128226; __don't use the one from version 2.4__ ... `sarima` in versions 2.3 and lower are ok)
+
+ - We changed `EM()` so that the output starts the iteration number at 0 instead of 1, because the first evaluation of the likelihood is at the initial values.  It's not a big deal- it only changes the way the output looks.
+
+
+
+<br/> 
+
+
 ___
 
 ####  Version 2.4 &ndash; Jan 2026  

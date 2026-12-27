@@ -16,8 +16,8 @@ function(xdata, porder, n.iter=1000, n.warmup=100, plot=TRUE,
     x[, j] <- xdata[(lagp - j + 2):(nobs - j + 1)]
 
   # Pre-compute the part of the prior precision that never changes
-  xTx        <- crossprod(x)           # t(x) %*% x — computed once
-  xTy        <- crossprod(x, y)        # t(x) %*% y — computed once
+  xTx        <- crossprod(x)           # t(x) %*% x - computed once
+  xTy        <- crossprod(x, y)        # t(x) %*% y - computed once
   prior_prec <- diag(1 / prior_var_phi, lagp1)   # (1/sigphi) * I
 
   # Storage
@@ -26,7 +26,7 @@ function(xdata, porder, n.iter=1000, n.warmup=100, plot=TRUE,
 
   sigap <- prior_sig_a
   sigbp <- prior_sig_b
-  siga  <- (nobs - lagp) / 2 + sigap   # shape for sigma draw — constant
+  siga  <- (nobs - lagp) / 2 + sigap   # shape for sigma draw - constant
 
   for (i in 2:niter) {
 

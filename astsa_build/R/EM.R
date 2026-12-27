@@ -34,7 +34,7 @@ function(y, A, mu0, Sigma0, Phi, Q, R, Ups=NULL, Gam=NULL, input=NULL,
 
 
 # ---------------------------------------------------------------------------
-# Shared EM convergence check and logging — returns updated cvg
+# Shared EM convergence check and logging - returns updated cvg
 # ---------------------------------------------------------------------------
 .em_converge <- function(like, iter, tol) {
   cat("   ", iter - 1, "        ", like[iter], "\n")
@@ -46,7 +46,7 @@ function(y, A, mu0, Sigma0, Phi, Q, R, Ups=NULL, Gam=NULL, input=NULL,
 
 
 # ---------------------------------------------------------------------------
-# Lag-one covariance smoother — shared across all EM branches
+# Lag-one covariance smoother - shared across all EM branches
 # ---------------------------------------------------------------------------
 .lag1cov <- function(ks, Phi, pdim, num) {
   Pcs <- array(NA, dim=c(pdim, pdim, num))
@@ -73,7 +73,8 @@ function(y, A, mu0, Sigma0, Phi, Q, R, Ups=NULL, Gam=NULL, input=NULL,
 function(y, A, mu0, Sigma0, Phi, sQ, sR, max.iter, tol) {
 
   e <- .em_setup(y, A, mu0, Sigma0, Phi, sQ, sR)
-  list2env(e, envir=environment())
+  y    <- e$y;    A    <- e$A;    miss <- e$miss
+  num  <- e$num;  pdim <- e$pdim; qdim <- e$qdim
 
   cvg  <- 1 + tol
   like <- numeric(max.iter)
@@ -103,7 +104,7 @@ function(y, A, mu0, Sigma0, Phi, sQ, sR, max.iter, tol) {
         Pcs[k-1] <- Pf[k-1]*J[k-2] + J[k-1]*(Pcs[k] - Phi*Pf[k-1])*J[k-2]
       Pcs[1] <- Pf[1]*J0 + J[1]*(Pcs[2] - Phi*Pf[1])*J0
 
-      # Sufficient statistics — accumulate in one loop
+      # Sufficient statistics - accumulate in one loop
       S11 <- Xs[1]^2 + Ps[1]
       S10 <- Xs[1]*X0n + Pcs[1]
       S00 <- X0n^2 + P0n
@@ -199,7 +200,8 @@ function(y, A, mu0, Sigma0, Phi, sQ, sR, Ups, Gam, input, max.iter, tol) {
     stop("there is 'input' but 'Ups' and 'Gam' are not specified")
 
   e <- .em_setup(y, A, mu0, Sigma0, Phi, sQ, sR, input, Ups, Gam)
-  list2env(e, envir=environment())
+  y    <- e$y;    A    <- e$A;    miss <- e$miss
+  num  <- e$num;  pdim <- e$pdim; qdim <- e$qdim
 
   Phi  <- as.matrix(Phi)
   y    <- as.matrix(y)

@@ -46,7 +46,7 @@ function(y,A,mu0,Sigma0,Phi,sQ,sR,Ups=NULL,Gam=NULL,input=NULL,S=NULL,version=1)
   ## hoist constant transpose outside the loop
   tPhi <- t(Phi)
 
-  ## backward smoother loop — avoid repeated matrix inversion with solve(A,B)
+  ## backward smoother loop - avoid repeated matrix inversion with solve(A,B)
   for (k in num:2) {
     Pp_k  <- kf$Pp[,, k]           # predicted cov at k
     Pf_k1 <- kf$Pf[,, k-1]        # filtered cov at k-1
@@ -55,7 +55,7 @@ function(y,A,mu0,Sigma0,Phi,sQ,sR,Ups=NULL,Gam=NULL,input=NULL,S=NULL,version=1)
     ## solve(Pp_k, t(Pf_k1 %*% tPhi)) avoids explicit inversion;
     ## then transpose to get the (pdim x pdim) gain
     Jk <- t(solve(Pp_k, t(Pf_k1 %*% tPhi)))
-    tJk <- t(Jk)                   # cache transpose — reused in P update
+    tJk <- t(Jk)                   # cache transpose - reused in P update
 
     J[,, k-1]  <- Jk
     innov_x    <- Xs[,, k] - kf$Xp[,, k]      # innovation in state

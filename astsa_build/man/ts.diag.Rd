@@ -7,7 +7,7 @@ Diagnostic Plots for Time Series
 Diagnostic plots of the residuals from a time series fit.
 }
 \usage{
-(resids, col=1, nlag=20, Qstat=TRUE, fitdf=0, ...) 
+ts.diag(resids, col=1, nlag=20, Qstat=TRUE, fitdf=0, ...) 
 }
 \arguments{
   \item{resids}{

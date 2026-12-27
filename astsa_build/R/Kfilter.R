@@ -108,7 +108,7 @@ function(y, A, mu0, Sigma0, Phi, sQ, sR, Ups=NULL, Gam=NULL, input=NULL, S=NULL,
   }
 
   # -----------------------------------------------------------------------
-  # Multivariate path — dispatch to version 1 or 2
+  # Multivariate path - dispatch to version 1 or 2
   # -----------------------------------------------------------------------
   if (version == 1) {
     kf <- .Kfilter1(num, y, A, mu0, Sigma0, Phi, Ups, Gam, sQ, sR, input)
@@ -122,7 +122,7 @@ function(y, A, mu0, Sigma0, Phi, sQ, sR, Ups=NULL, Gam=NULL, input=NULL, S=NULL,
 
 
 # ---------------------------------------------------------------------------
-# Shared setup helper — eliminates duplicated preamble in .Kfilter1/2
+# Shared setup helper - eliminates duplicated preamble in .Kfilter1/2
 # ---------------------------------------------------------------------------
 .kf_setup <- function(num, y, A, mu0, Sigma0, Phi, sQ, sR, input, Ups, Gam) {
   Phi    <- as.matrix(Phi)
@@ -164,13 +164,17 @@ function(y, A, mu0, Sigma0, Phi, sQ, sR, Ups=NULL, Gam=NULL, input=NULL, S=NULL,
 
 
 # ---------------------------------------------------------------------------
-# .Kfilter1  (version 1 — no cross-covariance S)
+# .Kfilter1  (version 1 - no cross-covariance S)
 # ---------------------------------------------------------------------------
 .Kfilter1 <-
 function(num, y, A, mu0, Sigma0, Phi, Ups, Gam, sQ, sR, input) {
 
   e <- .kf_setup(num, y, A, mu0, Sigma0, Phi, sQ, sR, input, Ups, Gam)
-  list2env(e, envir=environment())   # unpack into local names
+  Phi <- e$Phi;   tPhi <- e$tPhi; pdim <- e$pdim; qdim <- e$qdim
+  Q   <- e$Q;     R    <- e$R;    mu0  <- e$mu0;  Sigma0 <- e$Sigma0
+  ut  <- e$ut;    Ups  <- e$Ups;  Gam  <- e$Gam;  y <- e$y
+  xp  <- e$xp;    Pp   <- e$Pp;   xf   <- e$xf;   Pf <- e$Pf
+  innov <- e$innov; sig <- e$sig
 
   # initialise
   xp[,,1]  <- Phi %*% mu0 + Ups %*% ut[1,]
@@ -181,11 +185,11 @@ function(num, y, A, mu0, Sigma0, Phi, Ups, Gam, sQ, sR, input) {
   for (i in 1:num) {
     B          <- matrix(A[,,i], nrow=qdim, ncol=pdim)
     tB         <- t(B)
-    PptB       <- Pp[,,i] %*% tB          # pdim x qdim — reused for K and Pf
+    PptB       <- Pp[,,i] %*% tB          # pdim x qdim - reused for K and Pf
     sigma      <- B %*% PptB + R
     sig[,,i]   <- (sigma + t(sigma)) * 0.5   # symmetrise
 
-    # use Cholesky for the inverse — faster and more stable than solve()
+    # use Cholesky for the inverse - faster and more stable than solve()
     ch         <- tryCatch(chol(sig[,,i]), error=function(e) NULL)
     if (is.null(ch)) {
       siginv <- solve(sig[,,i])
@@ -212,16 +216,20 @@ function(num, y, A, mu0, Sigma0, Phi, Ups, Gam, sQ, sR, input) {
 
 
 # ---------------------------------------------------------------------------
-# .Kfilter2  (version 2 — allows cross-covariance S)
+# .Kfilter2  (version 2 - allows cross-covariance S)
 # ---------------------------------------------------------------------------
 .Kfilter2 <-
 function(num, y, A, mu0, Sigma0, Phi, Ups, Gam, sQ, sR, S, input) {
 
   e <- .kf_setup(num, y, A, mu0, Sigma0, Phi, sQ, sR, input, Ups, Gam)
-  list2env(e, envir=environment())
+  Phi <- e$Phi;   tPhi <- e$tPhi; pdim <- e$pdim; qdim <- e$qdim
+  Q   <- e$Q;     R    <- e$R;    mu0  <- e$mu0;  Sigma0 <- e$Sigma0
+  ut  <- e$ut;    Ups  <- e$Ups;  Gam  <- e$Gam;  y <- e$y
+  xp  <- e$xp;    Pp   <- e$Pp;   xf   <- e$xf;   Pf <- e$Pf
+  innov <- e$innov; sig <- e$sig
 
   S     <- as.matrix(S)
-  sQStR <- sQ %*% S %*% t(sR)   # constant cross-cov term — hoisted out of loop
+  sQStR <- sQ %*% S %*% t(sR)   # constant cross-cov term - hoisted out of loop
 
   # initialise
   xp[,,1] <- Phi %*% mu0 + Ups %*% ut[1,]

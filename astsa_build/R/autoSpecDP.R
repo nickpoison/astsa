@@ -114,7 +114,7 @@
 ##                     refine = FALSE, refine.window = NULL as in .dp.stream.update().
 ##   mode = "window"   sliding window (Section 3): same pattern, first call with window = 600.
 ##   mode = "monitor"  targeted monitor (Section 4): autoSpecDP(x, mode = "monitor", Bcal = 300,
-##                     alpha = .05, ...) calibrates on x[1:Wref] (arguments of tg_calibrate) and
+##                     alpha = .05, ...) calibrates on x[1:Wref] (arguments of .tg_calibrate) and
 ##                     monitors x; pass cal = r$cal to reuse a calibration.  Returns list(cal, monitor).
 ## ---------------------------------------------------------------------------------------
 autoSpecDP <- function(xdata, ..., mode = c("offline", "stream", "window", "monitor")){
@@ -148,11 +148,11 @@ autoSpecDP <- function(xdata, ..., mode = c("offline", "stream", "window", "moni
 
 .dp.entry.monitor <- function(xdata, cal = NULL, ...){
   x <- c(xdata)
-  if (is.null(cal)) cal <- tg_calibrate(x, ...)
+  if (is.null(cal)) cal <- .tg_calibrate(x, ...)
   else if (length(list(...)))
     warning("arguments ", paste(names(list(...)), collapse = ", "),
             " are ignored: the calibration `cal` was supplied", call. = FALSE)
-  list(cal = cal, monitor = tg_monitor(x, cal))
+  list(cal = cal, monitor = .tg_monitor(x, cal))
 }
 
 ## The offline DP.
@@ -1114,8 +1114,8 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 
 #########################################################################################
 ##-- SECTION 4: targeted spectral-change monitor
-##   Standalone: base R + stats only; does not call the DP code above. Public: tg_calibrate(),
-##   tg_monitor(), tg_reference_check(). Internal: .tg.*  Source this whole file into the global
+##   Standalone: base R + stats only; does not call the DP code above. Public: .tg_calibrate(),
+##   .tg_monitor(), .tg_reference_check(). Internal: .tg.*  Source this whole file into the global
 ##   environment (PSOCK workers need the functions there).
 #########################################################################################
 
@@ -1232,7 +1232,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 # User-facing entry points
 # ---------------------------------------------------------------------------
 
-# tg_calibrate: threshold from the stream's OWN first Wref observations (estimated null).
+# .tg_calibrate: threshold from the stream's OWN first Wref observations (estimated null).
 #   x       numeric series; only x[1:Wref] is used, and it should be in the regime you call "normal"
 #   Wref    reference length;  Wc  recent-window length (Wref >= Wc; Wref >= 2*Wc is better)
 #   stride  evaluation spacing;  L  consecutive exceedances needed;  alpha  nominal false-alarm
@@ -1241,7 +1241,7 @@ function(xdata, m0 = 10, taper = .5, min.freq = 0, max.freq = .5,
 #           (a longer span means a stricter threshold)
 #   Bcal    number of simulated null series (at least ~10/alpha is advisable)
 #   bw/band frequency restriction (see header); stat = "whittle" | "sym" | "logsq"
-tg_calibrate <- function(x, Wref = 1200, Wc = 600, stride = 25, L = 1, alpha = 0.01,
+.tg_calibrate <- function(x, Wref = 1200, Wc = 600, stride = 25, L = 1, alpha = 0.01,
                          span = 2000, Bcal = 1000, m = 1, taper = 0.2,
                          stat = "whittle", bw = 0.02, band = NULL, seed = NULL) {
   stopifnot(is.numeric(x), length(x) >= Wref, Wref >= Wc, Wc >= 8, L >= 1)
@@ -1261,13 +1261,13 @@ tg_calibrate <- function(x, Wref = 1200, Wc = 600, stride = 25, L = 1, alpha = 0
                  stat = stat, bw = bw, band = band), class = "tg_cal")
 }
 
-print.tg_cal <- function(x, ...) {
+.print.tg_cal <- function(x, ...) {
   cat(sprintf("tg_cal: stat=%s, Wref=%d, Wc=%d, stride=%d, L=%d, alpha=%g, span=%d, Bcal=%d, thr=%.2f\n",
               x$stat, x$Wref, x$Wc, x$stride, x$L, x$alpha, x$span, x$Bcal, x$thr))
   invisible(x)
 }
 
-tg_monitor <- function(x, cal) {
+.tg_monitor <- function(x, cal) {
   stopifnot(inherits(cal, "tg_cal"), is.numeric(x))
   n0 <- cal$Wref + cal$Wc
   if (length(x) < n0)
@@ -1284,7 +1284,7 @@ tg_monitor <- function(x, cal) {
 }
 
 
-tg_reference_check <- function(x, Wref = 1200, Wc = 600, m = 1, taper = 0.2) {
+.tg_reference_check <- function(x, Wref = 1200, Wc = 600, m = 1, taper = 0.2) {
   stopifnot(is.numeric(x), length(x) >= Wref, Wref >= Wc)
   f <- .tg.fref(x[1:Wref], Wc, taper, m)
   ratio <- max(f) / median(f)

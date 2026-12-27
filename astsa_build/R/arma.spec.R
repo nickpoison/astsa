@@ -1,6 +1,6 @@
 arma.spec <-
 function(ar=0, ma=0, var.noise=1, n.freq=500, main=NULL, redundancy.tol=.1,
-          frequency=1, ylim=NULL, plot=TRUE, ...)
+          frequency=1, ylim=NULL, ylab=NULL, plot=TRUE, ...)
 {  
    check <- 0
   # check causality
@@ -47,7 +47,7 @@ function(ar=0, ma=0, var.noise=1, n.freq=500, main=NULL, redundancy.tol=.1,
      main = bquote(ARMA(.(pAR),.(qMA)))
     }
   }
-  Ylab = 'spectrum'
+  Ylab = if (is.null(ylab)) 'spectrum' else ylab
   Xlab = ifelse(xfreq>1, paste('frequency \u00D7', xfreq), 'frequency')
    m1  = min(spec) 
    m2  = max(spec) 

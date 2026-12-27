@@ -6,7 +6,7 @@
 }
 \usage{
 arma.spec(ar = 0, ma = 0, var.noise = 1, n.freq = 500, main = NULL, redundancy.tol=.1,
-            frequency = 1, ylim = NULL, plot = TRUE, ...)
+            frequency = 1, ylim = NULL, ylab=NULL, plot = TRUE, ...)
 }
 \arguments{
   \item{ar}{vector of AR parameters
@@ -24,6 +24,8 @@ arma.spec(ar = 0, ma = 0, var.noise = 1, n.freq = 500, main = NULL, redundancy.t
   \item{frequency}{for plotting, adjusts the frequency axis units
 }
   \item{ylim}{optional; specify limits for the y-axis
+}
+  \item{ylab}{optional; specify label for the y-axis
 }
   \item{plot}{if TRUE (default), produces a graphic
 }
