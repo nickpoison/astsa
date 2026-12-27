@@ -7,9 +7,9 @@
 
 ... `astsa` is the R package to accompany  [Time Series Analysis and Its Applications: With R Examples](https://link.springer.com/book/9783031705830)  and  [Time Series A Data Analysis Approach using R](https://www.routledge.com/Time-Series-A-Data-Analysis-Approach-Using-R/Shumway-Stoffer/p/book/9781041031642).
 
- &#128038; _The 2 versions (GitHub and CRAN) are __NOT__ nearly the same anymore._
+ &#128038; The 2 versions (GitHub and CRAN) are will be the same by the end of January 2027.
 
-[![](https://www.r-pkg.org/badges/version/astsa)](https://www.r-pkg.org/badges/version/astsa) <sup>&#9664; current CRAN version</sup>&nbsp; &nbsp; ![](https://img.shields.io/badge/GitHub-2.5.11-83358F.svg?style=flat") <sup>&#9664; current GitHub version</sup>
+[![](https://www.r-pkg.org/badges/version/astsa)](https://www.r-pkg.org/badges/version/astsa) <sup>&#9664; current CRAN version</sup>&nbsp; &nbsp; ![](https://img.shields.io/badge/GitHub-2.6-83358F.svg?style=flat") <sup>&#9664; current GitHub version</sup>
 
 
 
@@ -24,7 +24,7 @@ install.packages("remotes")   # if you don't have the package already
 remotes::install_github("nickpoison/astsa/astsa_build")
 ```
 
-&#9917; Alternately, you can  install `astsa` from the archive  [astsa_2.5.11.tar.gz](https://github.com/nickpoison/astsa/blob/master/astsa_2.5.11.tar.gz). Download it (there's a download  &#8681;  button) and in R, use _Install package(s) from local files..._ from the Packages tab.  
+&#9917; Alternately, you can  install `astsa` from the archive  [astsa_2.6.tar.gz](https://github.com/nickpoison/astsa/blob/master/astsa_2.6.tar.gz). Download it (there's a download  &#8681;  button) and in R, use _Install package(s) from local files..._ from the Packages tab.  
 
 &#9917; In Linux, I just do this: `sudo R CMD INSTALL -l /usr/lib/R/library astsa` but I think you can use `install.packages()` in R and just give the path to the `tar.gz` file.
 
